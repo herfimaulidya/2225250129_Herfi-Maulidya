@@ -1,4 +1,4 @@
-"""Endpoint Tutor AI (DeepSeek): siswa bertanya, karakter putri menjawab sebagai tutor pola bilangan persegi."""
+"""Endpoint Tutor AI (OpenRouter gratis / DeepSeek): siswa bertanya, karakter putri menjawab sebagai tutor pola bilangan persegi."""
 
 from typing import Literal
 
@@ -35,8 +35,8 @@ def get_tutor_transport():
 
 @router.get("/status")
 def status(_: dict = Depends(get_current_user)):
-    s = get_settings()
-    return {"configured": bool(s.deepseek_api_key), "model": s.deepseek_model}
+    p = get_settings().tutor
+    return {"configured": bool(p["api_key"]), "provider": p["name"], "model": p["model"], "key_var": p["key_var"]}
 
 
 @router.post("/chat")

@@ -7,7 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { api } from '../../lib/api';
 
 /**
- * Tutor AI kerajaan (DeepSeek lewat backend). Memakai karakter putri yang sudah ada.
+ * Tutor AI kerajaan (OpenRouter gratis / DeepSeek, lewat backend). Memakai karakter putri yang sudah ada.
  * Riwayat percakapan disimpan di perangkat siswa (localStorage), terpisah per putri.
  */
 
@@ -99,6 +99,7 @@ export default function TutorChat() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [configured, setConfigured] = useState(null);
+  const [keyVar, setKeyVar] = useState('API Key AI');
   const listRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -107,7 +108,7 @@ export default function TutorChat() {
   useEffect(() => { setMessages(loadHistory(uid, who)); setError(''); }, [uid, who]);
   useEffect(() => {
     if (!open || configured !== null) return;
-    api.tutor.status().then((s) => setConfigured(!!s?.configured)).catch(() => {});
+    api.tutor.status().then((s) => { setConfigured(!!s?.configured); if (s?.key_var) setKeyVar(s.key_var); }).catch(() => {});
   }, [open, configured]);
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' });
@@ -209,7 +210,7 @@ export default function TutorChat() {
           <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto px-3 py-4" aria-live="polite">
             {configured === false && (
               <div className="rounded-2xl bg-royal-gold/30 p-3 text-xs font-semibold leading-relaxed">
-                ⚙️ Tutor AI belum dikonfigurasi di server. Guru/admin perlu mengisi <b>DEEPSEEK_API_KEY</b> di environment backend.
+                ⚙️ Tutor AI belum dikonfigurasi di server. Guru/admin perlu mengisi <b>{keyVar}</b> di environment backend.
               </div>
             )}
             <Bubble who={who}><RichText text={greeting(who)} /></Bubble>

@@ -15,6 +15,8 @@ from tests.memory_store import FakeGateway, MemoryStore
 
 UID = "22222222-2222-2222-2222-222222222222"
 H = {"Authorization": f"Bearer tok-{UID}"}
+ENV_KEYS = ("AI_PROVIDER", "DEEPSEEK_API_KEY", "DEEPSEEK_MODEL", "DEEPSEEK_BASE_URL",
+            "OPENROUTER_API_KEY", "OPENROUTER_MODEL", "OPENROUTER_BASE_URL")
 Q = {"messages": [{"role": "user", "content": "Berapa suku ke-7 pola bilangan persegi?"}],
      "companion": "lumina", "topic": "magic-library"}
 
@@ -28,8 +30,10 @@ def _ok(content="Coba hitung 7 × 7 dulu, ya! Berapa hasilnya?"):
 @pytest.fixture
 def ctx():
     get_settings.cache_clear()
+    for k in ENV_KEYS:
+        os.environ.pop(k, None)
+    os.environ["AI_PROVIDER"] = "deepseek"
     os.environ["DEEPSEEK_API_KEY"] = "sk-test-not-real"
-    os.environ.pop("DEEPSEEK_MODEL", None)
     store = MemoryStore()
     store.insert_profile({"id": UID, "student_code": "RA-7B-02", "full_name": "Budi Santoso", "class_name": "7B"})
     gw = FakeGateway(store)
@@ -48,7 +52,8 @@ def ctx():
     deps.tutor_limiter.hits.clear()
     yield TestClient(app), seen, state
     app.dependency_overrides.clear()
-    os.environ.pop("DEEPSEEK_API_KEY", None)
+    for k in ENV_KEYS:
+        os.environ.pop(k, None)
     get_settings.cache_clear()
 
 
@@ -152,7 +157,7 @@ def test_rate_limit_per_student(ctx):
 def test_status_and_health_do_not_leak_key(ctx):
     client, _, _ = ctx
     s = client.get("/api/tutor/status", headers=H)
-    assert s.json() == {"configured": True, "model": "deepseek-flash"}
+    assert s.json() == {"configured": True, "provider": "deepseek", "model": "deepseek-flash", "key_var": "DEEPSEEK_API_KEY"}
     h = client.get("/api/health").json()
     assert h["tutor_configured"] is True
     assert "sk-test" not in s.text + json.dumps(h)
@@ -164,3 +169,79 @@ def test_system_prompt_covers_pedagogy():
                  "1, 4, 9, 16, 25", "soal terbalik", "Level 4"):
         assert must.lower() in p.lower(), must
     assert "Putri Seraphina" in tutor.build_system_prompt("tidak-ada", "topik-asing", None)
+
+
+# ----- OpenRouter (model gratis, tanpa saldo) -----
+
+def _use_openrouter():
+    os.environ.pop("AI_PROVIDER", None)
+    os.environ.pop("DEEPSEEK_API_KEY", None)
+    os.environ["OPENROUTER_API_KEY"] = "sk-or-test-not-real"
+    get_settings.cache_clear()
+
+
+def test_default_provider_is_free_openrouter(ctx):
+    client, seen, _ = ctx
+    _use_openrouter()
+    r = client.post("/api/tutor/chat", json=Q, headers=H)
+    assert r.status_code == 200, r.text
+    assert seen["url"] == "https://openrouter.ai/api/v1/chat/completions"
+    assert seen["auth"] == "Bearer sk-or-test-not-real"
+    body = seen["body"]
+    assert body["model"] == "google/gemma-4-31b-it:free" and body["model"].endswith(":free")
+    assert "thinking" not in body and body["reasoning"] == {"enabled": False}
+    assert body["messages"][0]["role"] == "system" and "Putri Lumina" in body["messages"][0]["content"]
+    st = client.get("/api/tutor/status", headers=H).json()
+    assert st == {"configured": True, "provider": "openrouter", "model": "google/gemma-4-31b-it:free",
+                  "key_var": "OPENROUTER_API_KEY"}
+
+
+def test_openrouter_missing_key_message(ctx):
+    client, seen, _ = ctx
+    _use_openrouter()
+    os.environ["OPENROUTER_API_KEY"] = ""
+    get_settings.cache_clear()
+    r = client.post("/api/tutor/chat", json=Q, headers=H)
+    assert r.status_code == 503 and "OPENROUTER_API_KEY" in r.json()["detail"] and "url" not in seen
+
+
+def test_model_without_system_role_gets_merged_prompt(ctx):
+    client, _, state = ctx
+    _use_openrouter()
+    calls = []
+
+    def handler(req):
+        body = json.loads(req.content)
+        calls.append(body)
+        if body["messages"][0]["role"] == "system":
+            return httpx.Response(400, json={"error": {"message": "Developer instruction is not enabled for this model"}})
+        return httpx.Response(200, json=_ok())
+
+    state["handler"] = handler
+    r = client.post("/api/tutor/chat", json=Q, headers=H)
+    assert r.status_code == 200 and len(calls) == 2
+    first = calls[1]["messages"][0]
+    assert first["role"] == "user" and "Putri Lumina" in first["content"] and Q["messages"][0]["content"] in first["content"]
+
+
+@pytest.mark.parametrize("upstream,status,needle", [
+    (429, 429, "Kuota tutor AI gratis"), (404, 502, "OPENROUTER_MODEL"), (402, 503, ":free"), (401, 503, "OpenRouter"),
+])
+def test_openrouter_errors_are_friendly(ctx, upstream, status, needle):
+    client, _, state = ctx
+    _use_openrouter()
+    state["handler"] = lambda req: httpx.Response(upstream, json={"error": {"message": "x"}})
+    r = client.post("/api/tutor/chat", json=Q, headers=H)
+    assert r.status_code == status and needle in r.json()["detail"] and "sk-or" not in r.text
+
+
+def test_explicit_provider_wins():
+    os.environ["AI_PROVIDER"] = "deepseek"
+    os.environ["OPENROUTER_API_KEY"] = "sk-or-x"
+    get_settings.cache_clear()
+    try:
+        assert get_settings().tutor["name"] == "deepseek"
+    finally:
+        for k in ENV_KEYS:
+            os.environ.pop(k, None)
+        get_settings.cache_clear()

@@ -38,7 +38,7 @@ def health():
     s = get_settings()
     return {"status": "ok", "app": "ROYAL ADVENTURE",
             "supabase_configured": bool(s.supabase_url and s.supabase_service_role_key),
-            "tutor_configured": bool(s.deepseek_api_key)}
+            "tutor_configured": bool(s.tutor["api_key"]), "tutor_provider": s.tutor["name"]}
 
 
 app.include_router(auth.router)

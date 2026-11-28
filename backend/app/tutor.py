@@ -1,6 +1,6 @@
-"""Tutor AI ROYAL ADVENTURE — integrasi DeepSeek Chat Completions API.
+"""Tutor AI ROYAL ADVENTURE — Chat Completions API (OpenRouter model gratis atau DeepSeek resmi).
 
-API Key DeepSeek HANYA dibaca di server (environment variable DEEPSEEK_API_KEY).
+API Key HANYA dibaca di server (OPENROUTER_API_KEY / DEEPSEEK_API_KEY).
 Frontend tidak pernah melihat kunci ini; browser memanggil /api/tutor/chat di backend kita.
 """
 
@@ -101,36 +101,43 @@ def build_system_prompt(companion: str, topic: str | None, student_name: str | N
 
 def chat(settings: Settings, messages: list[dict], companion: str, topic: str | None,
          student_name: str | None, transport: httpx.BaseTransport | None = None) -> str:
-    """Kirim percakapan ke DeepSeek dan kembalikan teks balasan tutor."""
-    if not settings.deepseek_api_key:
-        raise TutorError(503, "Tutor AI belum dikonfigurasi: DEEPSEEK_API_KEY belum diisi di server. "
+    """Kirim percakapan ke penyedia AI (OpenRouter gratis / DeepSeek) dan kembalikan teks balasan tutor.
+
+    Kedua penyedia memakai format OpenAI-compatible: POST {base_url}/chat/completions.
+    """
+    p = settings.tutor
+    if not p["api_key"]:
+        raise TutorError(503, f"Tutor AI belum dikonfigurasi: {p['key_var']} belum diisi di server. "
                               "Minta guru/admin mengisinya (lihat backend/.env.example).")
 
+    system = build_system_prompt(companion, topic, student_name)
     payload = {
-        "model": settings.deepseek_model,
-        "messages": [{"role": "system", "content": build_system_prompt(companion, topic, student_name)},
-                     *messages],
-        # Mode non-thinking: lebih cepat & hemat; cukup untuk tutor SMP dan muat di batas waktu serverless.
-        "thinking": {"type": "disabled"},
+        "model": p["model"],
+        "messages": [{"role": "system", "content": system}, *messages],
         "temperature": 0.7,
         "max_tokens": 700,
         "stream": False,
     }
-    url = f"{settings.deepseek_base_url}/chat/completions"
-    headers = {"Authorization": f"Bearer {settings.deepseek_api_key}", "Content-Type": "application/json"}
+    headers = {"Authorization": f"Bearer {p['api_key']}", "Content-Type": "application/json"}
+    if p["name"] == "deepseek":
+        # Mode non-thinking: lebih cepat & hemat; cukup untuk tutor SMP dan muat di batas waktu serverless.
+        payload["thinking"] = {"type": "disabled"}
+    else:
+        payload["reasoning"] = {"enabled": False}
+        headers["X-Title"] = "ROYAL ADVENTURE"
+    url = f"{p['base_url']}/chat/completions"
 
-    try:
-        with httpx.Client(timeout=httpx.Timeout(25.0, connect=8.0), transport=transport) as client:
-            res = client.post(url, json=payload, headers=headers)
-    except httpx.TimeoutException as exc:
-        raise TutorError(504, "Sang putri terlalu lama berpikir. Coba kirim ulang pertanyaanmu, ya.") from exc
-    except httpx.HTTPError as exc:
-        log.warning("DeepSeek tidak dapat dihubungi: %s", exc)
-        raise TutorError(502, "Menara sihir sedang tidak bisa dihubungi. Periksa koneksi lalu coba lagi.") from exc
+    res = _post(url, payload, headers, transport, p["label"])
+    if res.status_code == 400 and _rejects_system_role(res.text):
+        # Sebagian model gratis tidak menerima peran "system": gabungkan instruksi ke pesan pertama siswa.
+        first, rest = messages[0], messages[1:]
+        merged = {"role": "user", "content": f"[Instruksi untuk tutor]\n{system}\n\n[Pesan siswa]\n{first['content']}"}
+        payload["messages"] = [merged, *rest]
+        res = _post(url, payload, headers, transport, p["label"])
 
     if res.status_code != 200:
-        log.warning("DeepSeek error %s: %s", res.status_code, res.text[:300])
-        raise TutorError(*_map_error(res.status_code))
+        log.warning("%s error %s: %s", p["label"], res.status_code, res.text[:300])
+        raise TutorError(*_map_error(res.status_code, p))
 
     try:
         data = res.json()
@@ -143,13 +150,39 @@ def chat(settings: Settings, messages: list[dict], companion: str, topic: str | 
     return text
 
 
-def _map_error(status: int) -> tuple[int, str]:
+def _post(url: str, payload: dict, headers: dict, transport, label: str) -> httpx.Response:
+    try:
+        with httpx.Client(timeout=httpx.Timeout(25.0, connect=8.0), transport=transport) as client:
+            return client.post(url, json=payload, headers=headers)
+    except httpx.TimeoutException as exc:
+        raise TutorError(504, "Sang putri terlalu lama berpikir. Coba kirim ulang pertanyaanmu, ya.") from exc
+    except httpx.HTTPError as exc:
+        log.warning("%s tidak dapat dihubungi: %s", label, exc)
+        raise TutorError(502, "Menara sihir sedang tidak bisa dihubungi. Periksa koneksi lalu coba lagi.") from exc
+
+
+def _rejects_system_role(body: str) -> bool:
+    low = body.lower()
+    return "system" in low or "developer instruction" in low
+
+
+def _map_error(status: int, p: dict) -> tuple[int, str]:
+    label = p["label"]
     if status == 401:
-        return 503, "Tutor AI belum bisa dipakai: API Key DeepSeek di server tidak valid. Hubungi guru/admin."
+        return 503, f"Tutor AI belum bisa dipakai: API Key {label} di server tidak valid. Hubungi guru/admin."
     if status == 402:
+        if p["name"] == "openrouter":
+            return 503, ("Tutor AI sedang beristirahat: akun OpenRouter menolak request (kredit negatif). "
+                         "Pastikan memakai model gratis berakhiran ':free'. Hubungi guru/admin.")
         return 503, "Tutor AI sedang beristirahat: saldo akun DeepSeek habis. Hubungi guru/admin."
+    if status == 404 and p["name"] == "openrouter":
+        return 502, ("Model AI gratis tidak tersedia. Guru/admin: periksa OPENROUTER_MODEL dan pengaturan "
+                     "privasi model gratis di openrouter.ai/settings/privacy.")
     if status in (400, 404, 422):
         return 502, "Pengaturan tutor AI di server belum tepat (model/parameter). Hubungi guru/admin."
     if status == 429:
+        if p["name"] == "openrouter":
+            return 429, ("Kuota tutor AI gratis sedang penuh. Tunggu sebentar lalu coba lagi — "
+                         "jika masih penuh, kuota harian sudah habis dan akan pulih besok.")
         return 429, "Terlalu banyak pertanyaan sekaligus di kerajaan. Tunggu sebentar, lalu coba lagi."
     return 502, "Menara sihir AI sedang sibuk. Coba lagi beberapa saat lagi, ya."
