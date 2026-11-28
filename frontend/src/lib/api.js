@@ -49,6 +49,11 @@ export const api = {
   hint: (id, index) => request(`/api/sessions/${id}/hint`, { method: 'POST', body: { index } }),
   finish: (id) => request(`/api/sessions/${id}/finish`, { method: 'POST' }),
   completeLesson: (lessonId) => request(`/api/lessons/${lessonId}/complete`, { method: 'POST' }),
+  // Tutor AI: browser hanya memanggil backend kita; API Key DeepSeek tetap di server.
+  tutor: {
+    status: () => request('/api/tutor/status'),
+    chat: (messages, companion, topic) => request('/api/tutor/chat', { method: 'POST', body: { messages, companion, topic } }),
+  },
   admin: {
     list: (key) => request('/api/admin/students', { auth: false, headers: { 'X-Admin-Key': key } }),
     create: (key, body) => request('/api/admin/students', { method: 'POST', body, auth: false, headers: { 'X-Admin-Key': key } }),

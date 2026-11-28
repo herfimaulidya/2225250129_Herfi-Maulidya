@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from .config import get_settings
-from .routers import activities, admin, auth
+from .routers import activities, admin, auth, tutor
 from .store import StoreError
 
 log = logging.getLogger("royal_adventure")
@@ -37,9 +37,11 @@ async def store_error_handler(_: Request, exc: StoreError):
 def health():
     s = get_settings()
     return {"status": "ok", "app": "ROYAL ADVENTURE",
-            "supabase_configured": bool(s.supabase_url and s.supabase_service_role_key)}
+            "supabase_configured": bool(s.supabase_url and s.supabase_service_role_key),
+            "tutor_configured": bool(s.deepseek_api_key)}
 
 
 app.include_router(auth.router)
 app.include_router(activities.router)
 app.include_router(admin.router)
+app.include_router(tutor.router)

@@ -26,6 +26,10 @@ class Settings:
     cors_origins: tuple[str, ...]
     final_question_count: int
     final_time_limit_seconds: int
+    # Tutor AI (DeepSeek) — kunci hanya di server, tidak pernah dikirim ke browser.
+    deepseek_api_key: str = ""
+    deepseek_model: str = "deepseek-flash"
+    deepseek_base_url: str = "https://api.deepseek.com"
 
     def require_supabase(self) -> None:
         missing = [name for name, val in (
@@ -53,4 +57,7 @@ def get_settings() -> Settings:
         cors_origins=tuple(o.strip() for o in origins.split(",") if o.strip()),
         final_question_count=int(os.getenv("FINAL_QUESTION_COUNT", "0") or "0"),
         final_time_limit_seconds=int(os.getenv("FINAL_TIME_LIMIT_SECONDS", "0") or "0"),
+        deepseek_api_key=os.getenv("DEEPSEEK_API_KEY", "").strip(),
+        deepseek_model=os.getenv("DEEPSEEK_MODEL", "").strip() or "deepseek-flash",
+        deepseek_base_url=(os.getenv("DEEPSEEK_BASE_URL", "").strip() or "https://api.deepseek.com").rstrip("/"),
     )

@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { Crown, FlaskConical, Gamepad2, Home, LogOut, Map, Swords, Trophy, User } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import Logo from '../art/Logo';
+import TutorChat from '../companion/TutorChat';
 
 const NAV = [
   { to: '/app', label: 'Dashboard', icon: Home, end: true },
@@ -57,6 +58,8 @@ export default function AppLayout() {
       <main className="mx-auto max-w-6xl px-4 py-6">
         <Outlet />
       </main>
+
+      <TutorChat />
 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-royal-lavender bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Navigasi ponsel">
         <div className="mx-auto grid max-w-md grid-cols-5">

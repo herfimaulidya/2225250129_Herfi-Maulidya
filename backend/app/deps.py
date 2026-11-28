@@ -72,9 +72,11 @@ def require_admin(x_admin_key: str | None = Header(default=None)) -> None:
 class RateLimiter:
     """Pembatas percobaan sederhana per alamat IP (in-memory)."""
 
-    def __init__(self, limit: int, window_seconds: int):
+    def __init__(self, limit: int, window_seconds: int,
+                 message: str = "Terlalu banyak percobaan masuk. Tunggu sebentar, lalu coba lagi."):
         self.limit = limit
         self.window = window_seconds
+        self.message = message
         self.hits: dict[str, deque] = defaultdict(deque)
 
     def check(self, key: str) -> None:
@@ -83,11 +85,14 @@ class RateLimiter:
         while q and now - q[0] > self.window:
             q.popleft()
         if len(q) >= self.limit:
-            raise HTTPException(429, "Terlalu banyak percobaan masuk. Tunggu sebentar, lalu coba lagi.")
+            raise HTTPException(429, self.message)
         q.append(now)
 
 
 login_limiter = RateLimiter(limit=10, window_seconds=60)
+# Batas pertanyaan ke tutor AI per siswa (melindungi kuota/saldo DeepSeek).
+tutor_limiter = RateLimiter(limit=12, window_seconds=60,
+                            message="Wah, pertanyaanmu banyak sekali! Istirahat sebentar (±1 menit), lalu tanya lagi, ya.")
 
 
 def client_ip(request: Request) -> str:
