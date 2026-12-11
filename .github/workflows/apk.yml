@@ -1,0 +1,86 @@
+# Membangun APK Android, mengujinya di emulator, lalu merilisnya di GitHub Releases.
+name: APK Android
+
+on:
+  push:
+    branches: [rilis-apk]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: true
+
+env:
+  # Ketiganya nilai PUBLIK (sama dengan yang ada di website); data dilindungi RLS.
+  VITE_API_URL: https://royal-adventure-one.vercel.app
+  VITE_SUPABASE_URL: https://yjtvnppvpiqpnivslxfj.supabase.co
+  VITE_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlqdHZucHB2cGlxcG5pdnNseGZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ2MzQ1MTIsImV4cCI6MjExMDIxMDUxMn0.1xj2Na06B-YAAe8E0SGvgs3ihkNOniArqcrdwJqjjhY
+  RELEASE_TAG: apk-v1.0
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Build web dan salin ke proyek Android
+        working-directory: frontend
+        run: |
+          npm ci
+          npm test
+          npm run android:sync
+
+      - name: Build APK
+        working-directory: frontend/android
+        run: |
+          rm -f local.properties
+          sh ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/royal-adventure.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: royal-adventure-apk
+          path: royal-adventure.apk
+
+      - name: Aktifkan KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Uji APK di emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          script: node .github/scripts/uji-apk.mjs
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bukti-emulator
+          path: "*.png"
+          if-no-files-found: ignore
+
+      - name: Rilis APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" \
+            --target "$GITHUB_SHA" --title "ROYAL ADVENTURE untuk Android" \
+            --notes "Unduh **royal-adventure.apk** lalu buka di HP Android 5.1 ke atas. Izinkan pemasangan dari sumber tidak dikenal bila diminta. Membutuhkan internet dan kode siswa."
+          gh release upload "$RELEASE_TAG" royal-adventure.apk emulator-beranda.png emulator-login.png --clobber
