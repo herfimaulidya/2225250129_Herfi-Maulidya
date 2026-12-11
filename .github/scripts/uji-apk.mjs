@@ -63,12 +63,15 @@ async function main() {
   const msg = await until('balasan server', () => evaluate('document.getElementById("login-error")?.innerText'));
   shot('emulator-login.png');
   console.log('Pesan login:', msg);
-  if (!/tidak terdaftar/i.test(msg)) throw new Error(`Balasan server tidak sesuai: ${msg}`);
-  console.log('LULUS: APK terbuka dan terhubung ke server.');
+  // Server menjawab tetapi databasenya mati (mis. Supabase dijeda): bukan kesalahan APK, cukup diberi peringatan.
+  if (/database sedang bermasalah/i.test(msg)) console.log('::warning::APK terhubung ke server, tetapi database sedang mati. Login belum teruji.');
+  else if (!/tidak terdaftar/i.test(msg)) throw new Error(`Balasan server tidak sesuai: ${msg}`);
+  console.log(`::notice::APK terbuka dan mendapat balasan server: ${msg}`);
 }
 
 main().then(() => process.exit(0), (e) => {
   console.error(e);
+  console.log(`::error::${e.message}`);
   try { shot('emulator-gagal.png'); console.error(adb('logcat', '-d', '-t', '150', '*:E')); } catch { /* abaikan */ }
   process.exit(1);
 });
