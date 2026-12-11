@@ -182,7 +182,7 @@ def _map_error(status: int, p: dict) -> tuple[int, str]:
         return 502, "Pengaturan tutor AI di server belum tepat (model/parameter). Hubungi guru/admin."
     if status == 429:
         if p["name"] == "openrouter":
-            return 429, ("Kuota tutor AI gratis sedang penuh. Tunggu sebentar lalu coba lagi — "
-                         "jika masih penuh, kuota harian sudah habis dan akan pulih besok.")
+            return 429, ("Tutor AI sedang ramai dan belum bisa menjawab. Tunggu beberapa menit, lalu coba lagi. "
+                         "Jika tetap begini, beri tahu gurumu, ya.")
         return 429, "Terlalu banyak pertanyaan sekaligus di kerajaan. Tunggu sebentar, lalu coba lagi."
     return 502, "Menara sihir AI sedang sibuk. Coba lagi beberapa saat lagi, ya."

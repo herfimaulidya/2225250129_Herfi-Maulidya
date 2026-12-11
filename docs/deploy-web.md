@@ -30,6 +30,8 @@ memperbarui website.
    | `VITE_SUPABASE_ANON_KEY` | anon public key (sama) |
    | `STUDENT_PASSWORD_SECRET` | teks acak ≥ 32 karakter |
    | `ADMIN_API_KEY` | kunci rahasia untuk halaman guru |
+   | `OPENROUTER_API_KEY` | kunci OpenRouter untuk Tutor AI (opsional) |
+   | `OPENROUTER_MODEL` | `nvidia/nemotron-3.5-super-vl:free` |
 
    > Jangan isi `VITE_API_URL` di Vercel. Bila kosong, frontend otomatis memanggil backend di domain yang sama.
 4. Klik **Deploy**. Setelah selesai, Vercel memberi link, misalnya `https://xxxx.vercel.app`.
@@ -48,5 +50,7 @@ memperbarui website.
 | `/api/health` menunjukkan `supabase_configured: false` | `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` belum diisi. Isi, lalu Redeploy. |
 | Error "Konfigurasi belum lengkap … STUDENT_PASSWORD_SECRET" | Variabel kosong atau kurang dari 32 karakter. |
 | Error database / tabel tidak ada | `setup_all.sql` belum dijalankan di Supabase. |
+| Tutor AI menjawab "sedang ramai" | Batas OpenRouter (429): model gratis sedang penuh, atau jatah harian akun habis. |
+| Semua login gagal dengan "Database sedang bermasalah" | Proyek Supabase gratis mungkin dijeda karena lama tidak dipakai. Klik **Restore project** di dashboard. |
 
 Setiap kali Environment Variables diubah, jalankan **Deployments → ⋯ → Redeploy** agar perubahannya terpakai.

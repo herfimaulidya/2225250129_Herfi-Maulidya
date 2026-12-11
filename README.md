@@ -9,6 +9,10 @@ putri-putri pemandu, menyelesaikan misi, mengumpulkan Royal Points, dan meraih P
 > Tema bernuansa dongeng putri kerajaan. Semua ilustrasi dan karakter pendamping (Putri Seraphina, Rosalind,
 > Lumina, Marina) adalah **karya orisinal** — bukan aset atau karakter resmi Disney.
 
+**Coba sekarang:** [versi web](https://royal-adventure-one.vercel.app) ·
+[unduh APK Android](https://github.com/herfimaulidya/2225250129_Herfi-Maulidya/releases/download/apk-v1.0/royal-adventure.apk)
+(Android 5.1 ke atas; butuh internet dan kode siswa)
+
 ---
 
 ## Daftar isi
@@ -44,6 +48,7 @@ putri-putri pemandu, menyelesaikan misi, mengumpulkan Royal Points, dan meraih P
 | **Magical Playground** | 5 permainan dengan mekanisme berbeda: pilih-semua, isi kalung rumpang, pilih permata beruntun (3 tingkat), mantra rumus bertahap, petualangan 5 gerbang |
 | **The Royal Final Quest** | Soal dari seluruh materi (jumlah dapat dikonfigurasi), timer opsional, navigasi nomor, periksa ulang, skor otomatis, pembahasan, riwayat |
 | **Gamifikasi** | Royal Points (XP), 6 Royal Level, 7 Princess Badges, Royal Stars, notifikasi lencana; XP anti-ganda |
+| **Tutor AI** | Chat dengan putri pemandu: membimbing bertahap tanpa langsung memberi jawaban, hanya membahas pola bilangan persegi |
 | **Profil & riwayat** | My Royal Profile + tabel riwayat aktivitas dengan filter |
 | **Halaman guru** (`#/admin`) | Tambah/hapus kode siswa, dilindungi `ADMIN_API_KEY` |
 
@@ -216,6 +221,12 @@ Build produksi: `npm run build` (hasil di `frontend/dist`, bisa di-hosting stati
 Pratinjau build: `npm run preview`.
 
 ## Build aplikasi Android
+
+**Tanpa Android Studio:** workflow [APK Android](.github/workflows/apk.yml) membangun APK di GitHub Actions, mengujinya di
+emulator, lalu menaruhnya di Releases. Jalankan dari tab **Actions → APK Android → Run workflow**. APK hasil build baru
+bertanda tangan debug berbeda, jadi hapus dulu versi lama di HP sebelum memasangnya.
+
+**Build sendiri:**
 
 Prasyarat: **Android Studio** (termasuk Android SDK & JDK 17), atau JDK 17 + Android SDK command-line tools.
 

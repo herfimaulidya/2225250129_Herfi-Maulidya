@@ -225,7 +225,7 @@ def test_model_without_system_role_gets_merged_prompt(ctx):
 
 
 @pytest.mark.parametrize("upstream,status,needle", [
-    (429, 429, "Kuota tutor AI gratis"), (404, 502, "OPENROUTER_MODEL"), (402, 503, ":free"), (401, 503, "OpenRouter"),
+    (429, 429, "sedang ramai"), (404, 502, "OPENROUTER_MODEL"), (402, 503, ":free"), (401, 503, "OpenRouter"),
 ])
 def test_openrouter_errors_are_friendly(ctx, upstream, status, needle):
     client, _, state = ctx

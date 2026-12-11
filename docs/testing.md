@@ -127,9 +127,17 @@ Catatan jujur: pada uji pertama, langkah terakhir (halaman guru) gagal. Penyebab
 Pengecekan sudah diganti menjadi "siswa uji tampil di tabel". Uji ulang dengan pengecekan baru terhenti karena disk
 komputer penguji penuh, jadi langkah halaman guru versi baru belum terbukti otomatis.
 
+### Uji APK dan Tutor AI, 11 Desember 2026
+
+| Pemeriksaan | Hasil |
+|---|---|
+| APK di emulator Android 14 (GitHub Actions) | terpasang, beranda dan login tampil, mendapat balasan server |
+| APK di HP Android fisik | berhasil dipasang |
+| Tutor AI dengan `nvidia/nemotron-3.5-super-vl:free` (dari laptop, lewat kode tutor) | 12 dari 12 permintaan berhasil, 1–2,5 detik |
+
 **Belum diuji:**
 
-- Menjalankan APK di emulator atau HP Android fisik.
+- Isi permainan di dalam APK setelah login.
 
 Gunakan daftar uji manual di bawah setelah Supabase dikonfigurasi.
 
