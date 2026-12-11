@@ -43,6 +43,7 @@ async function request(path, { method = 'GET', body, auth = true, headers = {} }
 
 export const api = {
   login: (student_code) => request('/api/auth/login', { method: 'POST', body: { student_code }, auth: false }),
+  pretest: () => request('/api/pretest'),
   startSession: (kind, ref_id, opts = {}) => request('/api/sessions', { method: 'POST', body: { kind, ref_id, ...opts } }),
   getSession: (id) => request(`/api/sessions/${id}`),
   answer: (id, index, answer, reason) => request(`/api/sessions/${id}/answer`, { method: 'POST', body: { index, answer, reason } }),

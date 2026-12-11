@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, ArrowRight, ClipboardCheck, Crown, Flag, Loader2, Lock, Play, Timer } from 'lucide-react';
 import useActivitySession from '../hooks/useActivitySession';
+import useCountdown from '../hooks/useCountdown';
 import useStudentData, { lessonState } from '../hooks/useStudentData';
 import QuestionInput, { emptyValue, isComplete, toPayload } from '../components/quiz/QuestionInput';
 import { formatAnswer, ResultReview } from '../components/quiz/Feedback';
@@ -16,26 +17,6 @@ const store = {
   set: (v) => { try { localStorage.setItem(STORE_KEY, v); } catch { /* abaikan */ } },
   clear: () => { try { localStorage.removeItem(STORE_KEY); } catch { /* abaikan */ } },
 };
-
-function useCountdown(expiresAt, onExpire) {
-  const [left, setLeft] = useState(null);
-  const fired = useRef(false);
-  const cb = useRef(onExpire);
-  cb.current = onExpire;
-  useEffect(() => {
-    fired.current = false;
-    if (!expiresAt) { setLeft(null); return undefined; }
-    const tick = () => {
-      const s = Math.max(0, Math.round((new Date(expiresAt) - Date.now()) / 1000));
-      setLeft(s);
-      if (s === 0 && !fired.current) { fired.current = true; cb.current(); }
-    };
-    tick();
-    const t = setInterval(tick, 1000);
-    return () => clearInterval(t);
-  }, [expiresAt]);
-  return left;
-}
 
 export default function FinalQuest() {
   const ctl = useActivitySession();

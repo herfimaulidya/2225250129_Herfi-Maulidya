@@ -10,6 +10,7 @@ memperbarui website.
    - Nama bebas, misalnya `royal-adventure`. Region: **Southeast Asia (Singapore)**.
 2. Setelah proyek siap, buka **SQL Editor → New query**. Tempel seluruh isi
    [`supabase/setup_all.sql`](../supabase/setup_all.sql), lalu klik **Run**. Hasilnya harus *Success*.
+   Untuk mengaktifkan pretest, jalankan juga [`0003_pretest.sql`](../supabase/migrations/0003_pretest.sql) dengan cara yang sama.
 3. Buka **Project Settings → API** (atau **API Keys**) dan catat tiga nilai:
    - **Project URL**, contoh `https://abcd1234.supabase.co`
    - **anon public key**

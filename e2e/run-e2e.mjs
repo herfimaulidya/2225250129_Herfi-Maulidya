@@ -108,10 +108,46 @@ async function playStepQuiz(page, items, { wrongFirst = false, finishName = /Lih
   }
 }
 
-async function login(page, code) {
+/** Kerjakan pretest (5 jawaban benar pertama, lalu muat ulang, lalu sisanya). Nilai tidak boleh tampil ke siswa. */
+async function doPretest(page, { count = 10, shots = false } = {}) {
+  await page.waitForURL(/#\/app\/pretest$/);
+  await page.getByText('Petunjuk Pengerjaan').waitFor();
+  if (await page.locator('nav[aria-label="Navigasi utama"] a').count()) problems.push('menu tampil sebelum pretest selesai');
+  await page.goto(`${APP}/#/app/training`);
+  await page.waitForURL(/#\/app\/pretest$/);
+  if (shots) await shot(page, 'd-02b-pretest-petunjuk');
+  const { items } = await startAndCapture(page, () => btn(page, 'Mulai Pretest').click());
+  for (let i = 0; i < count; i += 1) {
+    await page.getByText(`Soal ${i + 1} dari 10`).waitFor();
+    if (shots && i === 0) await shot(page, 'd-02c-pretest-soal');
+    await fillItem(page, items[i], items[i].answer);
+    await page.getByText(`Terjawab ${i + 1}/10`).waitFor();
+    if (shots && i === 4) {
+      await page.reload();
+      await page.getByText('Terjawab 5/10').waitFor();
+      await page.locator('nav[aria-label="Navigasi nomor soal"] button').nth(4).click();
+    }
+    if (i < 9) await btn(page, 'Berikutnya').click();
+  }
+  await page.locator('nav[aria-label="Navigasi nomor soal"] button').nth(9).click();
+  await btn(page, 'Periksa Jawaban').click();
+  await page.getByText('Periksa kembali jawabanmu').waitFor();
+  await btn(page, 'Selesai').click();
+  await page.getByText('Terima kasih telah menyelesaikan Pretest').waitFor();
+  if (shots) await shot(page, 'd-02d-pretest-selesai');
+  await btn(page, 'Mulai Petualangan').click();
+  await page.waitForURL(/#\/app$/);
+  await page.getByText('Royal Dashboard').waitFor();
+  await page.goto(`${APP}/#/app/pretest`);
+  await page.waitForURL(/#\/app$/);
+  log(`pretest selesai (${count} benar)`);
+}
+
+async function login(page, code, pretest) {
   await page.goto(`${APP}/#/login`);
   await page.locator('input').first().fill(code);
   await btn(page, 'ENTER KINGDOM').click();
+  if (pretest) await doPretest(page, pretest);
   await page.waitForURL(/#\/app$/);
   await page.getByText('Royal Dashboard').waitFor();
 }
@@ -192,7 +228,7 @@ async function run() {
   await shot(page, 'd-02-login-error');
   log('validasi login: kosong & tidak terdaftar OK');
 
-  await login(page, 'ra-7a-01');
+  await login(page, 'ra-7a-01', { shots: true });
   await shot(page, 'd-03-dashboard-awal');
 
   // level 2 terkunci
@@ -364,7 +400,7 @@ async function run() {
   const ctxB = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const pb = await ctxB.newPage();
   watch(pb, 'siswaB');
-  await login(pb, 'RA-7A-02');
+  await login(pb, 'RA-7A-02', { count: 7 });
   await pb.waitForTimeout(500);
   const xpB = await pb.locator('dd.math').first().innerText();
   if (xpB.trim() !== '0') problems.push(`siswa B melihat XP ${xpB}`);
@@ -411,6 +447,8 @@ async function run() {
   // Di Supabase sungguhan bisa ada siswa lain, jadi cukup pastikan kedua siswa uji tampil.
   await page.getByText(LIVE ? /\d+ siswa terdaftar/ : '2 siswa terdaftar').waitFor();
   await page.getByText('RA-7A-02', { exact: true }).waitFor();
+  await page.getByText('(10/10 benar)').waitFor();
+  await page.getByText('(7/10 benar)').waitFor();
   await shot(page, 'd-20-admin');
   log('halaman guru OK');
 

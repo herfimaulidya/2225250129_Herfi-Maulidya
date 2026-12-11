@@ -8,6 +8,7 @@ import Login from './pages/Login';
 import NotFound from './pages/NotFound';
 
 const Admin = lazy(() => import('./pages/Admin'));
+const Pretest = lazy(() => import('./pages/Pretest'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const KingdomMap = lazy(() => import('./pages/KingdomMap'));
 const Lesson = lazy(() => import('./pages/Lesson'));
@@ -30,6 +31,7 @@ export default function App() {
         <Route path="/admin" element={<Admin />} />
         <Route path="/app" element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
           <Route index element={<Dashboard />} />
+          <Route path="pretest" element={<Pretest />} />
           <Route path="map" element={<KingdomMap />} />
           <Route path="lessons/:lessonId" element={<Lesson />} />
           <Route path="lab" element={<MathLab />} />

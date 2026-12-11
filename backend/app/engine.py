@@ -14,9 +14,10 @@ from typing import Any, Callable
 from . import gamification as gm
 from .generators import DIFFICULTIES, GAME_RULES, generate
 from .grading import InvalidAnswer, check, item_score, normalize, stars_for
-from .store import Store
+from .store import Store, StoreError
 
-KINDS = ("lesson", "training", "game", "final")
+KINDS = ("lesson", "training", "game", "final", "pretest")
+DEFERRED = ("final", "pretest")  # tanpa umpan balik selama mengerjakan
 TRAINING_LEVELS = ("level-1", "level-2", "level-3")
 GRACE_SECONDS = 30
 
@@ -110,6 +111,20 @@ class Engine:
         prev = [l for l in lessons if l["level_no"] < lesson["level_no"]]
         return max(prev, key=lambda l: l["level_no"])["id"] in completed
 
+    def pretest_status(self, user_id: str) -> dict:
+        """required=False selama kuis pretest belum dipasang di database (0003_pretest.sql)."""
+        if not self.store.get_quiz("pretest"):
+            return {"required": False, "status": "off"}
+        s = self.store.find_session(user_id, "pretest", "pretest")
+        status = "none" if not s else "done" if s["status"] == "finished" else "active"
+        return {"required": True, "status": status}
+
+    def require_pretest(self, user_id: str) -> None:
+        st = self.pretest_status(user_id)
+        if st["required"] and st["status"] != "done":
+            raise EngineError("Kerjakan pretest dulu, ya! Jika halaman pretest tidak muncul, muat ulang halaman "
+                              "atau pasang aplikasi versi terbaru.", 403)
+
     def _load_owned(self, user_id: str, session_id: str) -> dict:
         s = self.store.get_session(session_id)
         if not s or s["user_id"] != user_id:
@@ -124,7 +139,7 @@ class Engine:
         return bool(exp and self.now() > exp + timedelta(seconds=GRACE_SECONDS))
 
     def public_session(self, s: dict) -> dict:
-        final = s["kind"] == "final"
+        final = s["kind"] in DEFERRED
         responses = {}
         for idx, r in (s.get("responses") or {}).items():
             if final:
@@ -133,14 +148,18 @@ class Engine:
                 responses[idx] = {"answer": r.get("answer"), "attempts": r.get("attempts", 0),
                                   "correct": r.get("correct"), "done": r.get("done", False),
                                   "hints": r.get("hints", 0)}
-        return {
+        out = {
             "id": s["id"], "kind": s["kind"], "ref_id": s["ref_id"], "title": s["options"].get("title"),
             "status": s["status"], "feedback_mode": "deferred" if final else "instant",
             "max_attempts": self._max_attempts(s), "difficulty": s["options"].get("difficulty"),
             "items": [public_item(i) for i in s["items"]], "responses": responses,
             "started_at": s["started_at"], "expires_at": s.get("expires_at"),
-            "result": s.get("result") if s["status"] == "finished" else None,
+            "result": s.get("result") if s["status"] == "finished" and s["kind"] != "pretest" else None,
         }
+        exp = _parse_ts(s.get("expires_at"))
+        if exp:  # sisa waktu menurut server, agar jam HP yang salah tidak berpengaruh
+            out["seconds_left"] = max(0, round((exp - self.now()).total_seconds()))
+        return out
 
     # ------------------------------------------------------------------ start
     def start(self, user_id: str, kind: str, ref_id: str, options: dict | None = None) -> dict:
@@ -149,6 +168,9 @@ class Engine:
             raise EngineError("Jenis aktivitas tidak dikenal.")
         rng = self.rng_factory()
         expires_at = None
+        if kind == "pretest":
+            return self._start_pretest(user_id, ref_id)
+        self.require_pretest(user_id)
         if kind == "lesson":
             lessons, completed = self._lessons_status(user_id)
             lesson = next((l for l in lessons if l["id"] == ref_id), None)
@@ -212,6 +234,32 @@ class Engine:
         })
         return self.public_session(row)
 
+    def _start_pretest(self, user_id: str, ref_id: str) -> dict:
+        """Hanya sekali per siswa: sesi yang belum selesai dilanjutkan, waktunya tidak diulang."""
+        quiz = self.store.get_quiz("pretest") if ref_id == "pretest" else None
+        if not quiz:
+            raise EngineError("Pretest belum tersedia.", 404)
+        row = self.store.find_session(user_id, "pretest", "pretest")
+        if not row:
+            items = [question_to_item(q) for q in self.store.list_questions("pretest")]
+            if not items:
+                raise EngineError("Belum ada soal untuk aktivitas ini.", 404)
+            now = self.now()
+            try:
+                row = self.store.insert_session({
+                    "user_id": user_id, "kind": "pretest", "ref_id": "pretest",
+                    "options": {"title": quiz["title"], "max_attempts": 1, "quiz_id": "pretest"},
+                    "items": items, "responses": {}, "status": "active", "started_at": now.isoformat(),
+                    "expires_at": (now + timedelta(seconds=int(quiz["time_limit_seconds"]))).isoformat(),
+                })
+            except StoreError:  # dua permintaan bersamaan: indeks unik menolak yang kedua
+                row = self.store.find_session(user_id, "pretest", "pretest")
+                if not row:
+                    raise
+        if row["status"] == "finished":
+            raise EngineError("Kamu sudah menyelesaikan pretest.", 409)
+        return self.public_session(row)
+
     @staticmethod
     def _stratified(pool: list[dict], n: int, rng: random.Random) -> list[dict]:
         """Ambil soal dari setiap tingkat kesulitan secara proporsional, urut mudah -> sulit."""
@@ -249,9 +297,9 @@ class Engine:
         key = str(index)
 
         try:
-            if s["kind"] == "final":
+            if s["kind"] in DEFERRED:
                 if self._expired(s):
-                    raise EngineError("Waktu evaluasi sudah habis. Kirim jawabanmu untuk melihat hasil.", 409)
+                    raise EngineError("Waktu sudah habis. Kirim jawabanmu sekarang.", 409)
                 value = normalize(item, response)
                 responses[key] = {"answer": value, "reason": reason}
                 self.store.update_session(session_id, {"responses": responses})
@@ -291,8 +339,8 @@ class Engine:
     # ------------------------------------------------------------------ hint
     def hint(self, user_id: str, session_id: str, index: int) -> dict:
         s = self._load_owned(user_id, session_id)
-        if s["kind"] == "final":
-            raise EngineError("Petunjuk tidak tersedia saat evaluasi akhir.", 403)
+        if s["kind"] in DEFERRED:
+            raise EngineError("Petunjuk tidak tersedia saat evaluasi.", 403)
         if s["status"] != "active":
             raise EngineError("Sesi ini sudah selesai.", 409)
         if not 0 <= index < len(s["items"]):
@@ -311,9 +359,10 @@ class Engine:
     # ------------------------------------------------------------------ finish
     def finish(self, user_id: str, session_id: str) -> dict:
         s = self._load_owned(user_id, session_id)
+        pretest_done = {"submitted": True, "kind": "pretest", "xp_awarded": 0, "new_badges": []}
         if s["status"] == "finished":
-            return s["result"]
-        final = s["kind"] == "final"
+            return pretest_done if s["kind"] == "pretest" else s["result"]
+        final = s["kind"] in DEFERRED
         responses = s.get("responses") or {}
         review, total, max_total, correct_count = [], 0.0, 0.0, 0
         for idx, item in enumerate(s["items"]):
@@ -350,6 +399,8 @@ class Engine:
         finished_at = self.now().isoformat()
         claimed = self.store.update_session(
             session_id, {"status": "finished", "result": result, "finished_at": finished_at}, only_if_active=True)
+        if s["kind"] == "pretest":  # nilai hanya untuk guru; tidak masuk XP, lencana, atau riwayat siswa
+            return pretest_done
         if not claimed:  # sudah diselesaikan oleh permintaan lain
             return (self.store.get_session(session_id) or {}).get("result") or result
 
@@ -398,6 +449,7 @@ class Engine:
 
     # ------------------------------------------------------------------ lesson complete
     def complete_lesson(self, user_id: str, lesson_id: str) -> dict:
+        self.require_pretest(user_id)
         lessons, completed = self._lessons_status(user_id)
         lesson = next((l for l in lessons if l["id"] == lesson_id), None)
         if not lesson:

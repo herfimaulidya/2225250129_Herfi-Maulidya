@@ -4,6 +4,7 @@ import copy
 import uuid
 
 from app.content.catalog import ACHIEVEMENTS, GAMES, LESSONS, QUIZZES
+from app.content.pretest import PRETEST_QUESTIONS, PRETEST_QUIZ
 from app.content.questions import QUESTIONS
 
 
@@ -23,6 +24,10 @@ class MemoryStore:
         self.stats: dict[str, dict] = {}
         self.activity: list[dict] = []
         self.sessions: dict[str, dict] = {}
+
+    def enable_pretest(self):
+        self.quizzes["pretest"] = copy.deepcopy(PRETEST_QUIZ)
+        self.questions += copy.deepcopy(PRETEST_QUESTIONS)
 
     def get_profile_by_code(self, code):
         return next((p for p in self.profiles.values() if p["student_code"] == code), None)
@@ -120,6 +125,13 @@ class MemoryStore:
     def has_finished_session(self, user_id, kind, ref_id):
         return any(s["user_id"] == user_id and s["kind"] == kind and s["ref_id"] == ref_id
                    and s["status"] == "finished" for s in self.sessions.values())
+
+    def find_session(self, user_id, kind, ref_id):
+        return next((copy.deepcopy(s) for s in self.sessions.values()
+                     if s["user_id"] == user_id and s["kind"] == kind and s["ref_id"] == ref_id), None)
+
+    def list_sessions(self, kind):
+        return [copy.deepcopy(s) for s in self.sessions.values() if s["kind"] == kind]
 
 
 class FakeGateway:

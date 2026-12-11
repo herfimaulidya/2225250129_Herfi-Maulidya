@@ -29,6 +29,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 
 from app.content.catalog import ACHIEVEMENTS, GAMES, LESSONS, QUIZZES
+from app.content.pretest import PRETEST_QUESTIONS, PRETEST_QUIZ
 from app.content.questions import QUESTIONS
 
 ANON_KEY = "e2e-anon-key"
@@ -92,8 +93,8 @@ def reset_db():
         DB[t] = []
     USERS.clear()
     DB["lessons"] = copy.deepcopy(LESSONS)
-    DB["quizzes"] = copy.deepcopy(QUIZZES)
-    DB["quiz_questions"] = copy.deepcopy(QUESTIONS)
+    DB["quizzes"] = copy.deepcopy([*QUIZZES, PRETEST_QUIZ])
+    DB["quiz_questions"] = copy.deepcopy([*QUESTIONS, *PRETEST_QUESTIONS])
     DB["games"] = copy.deepcopy(GAMES)
     DB["achievements"] = copy.deepcopy(ACHIEVEMENTS)
 

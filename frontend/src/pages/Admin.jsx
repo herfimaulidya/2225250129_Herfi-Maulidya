@@ -15,6 +15,12 @@ const readKey = () => {
   try { return sessionStorage.getItem(KEY) || ''; } catch { return ''; }
 };
 
+const pretestLabel = (p) => {
+  if (!p) return 'Belum mengerjakan';
+  if (p.status !== 'finished') return 'Belum selesai';
+  return <><b>{Math.round(p.score)}</b> ({p.correct_count}/{p.total_count} benar)</>;
+};
+
 export default function Admin() {
   const [adminKey, setAdminKey] = useState(readKey);
   const [keyInput, setKeyInput] = useState('');
@@ -125,20 +131,21 @@ export default function Admin() {
               <button className="btn-ghost" onClick={lock}><LogOut size={16} /> Kunci</button>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[480px] text-left text-sm">
-                <thead className="text-royal-purple"><tr><th className="py-2">Kode</th><th>Nama</th><th>Kelas</th><th /></tr></thead>
+              <table className="w-full min-w-[560px] text-left text-sm">
+                <thead className="text-royal-purple"><tr><th className="py-2">Kode</th><th>Nama</th><th>Kelas</th><th>Nilai pretest</th><th /></tr></thead>
                 <tbody>
                   {students.map((s) => (
                     <tr key={s.id} className="border-t border-royal-lavender/60">
                       <td className="py-2 font-display font-bold">{s.student_code}</td>
                       <td>{s.full_name}</td>
                       <td>{s.class_name || '-'}</td>
+                      <td>{pretestLabel(s.pretest)}</td>
                       <td className="text-right">
                         <button className="btn-ghost !min-h-[36px] !px-2 text-royal-coral" onClick={() => remove(s)} aria-label={`Hapus ${s.full_name}`}><Trash2 size={16} /></button>
                       </td>
                     </tr>
                   ))}
-                  {!students.length && <tr><td colSpan={4} className="py-6 text-center text-royal-plum/60">Belum ada siswa. Tambahkan kode pertama di atas.</td></tr>}
+                  {!students.length && <tr><td colSpan={5} className="py-6 text-center text-royal-plum/60">Belum ada siswa. Tambahkan kode pertama di atas.</td></tr>}
                 </tbody>
               </table>
             </div>

@@ -48,6 +48,8 @@ class Store(Protocol):
     def get_session(self, session_id: str) -> dict | None: ...
     def update_session(self, session_id: str, fields: dict, only_if_active: bool = False) -> dict | None: ...
     def has_finished_session(self, user_id: str, kind: str, ref_id: str) -> bool: ...
+    def find_session(self, user_id: str, kind: str, ref_id: str) -> dict | None: ...
+    def list_sessions(self, kind: str) -> list[dict]: ...
 
 
 class SupabaseStore:
@@ -183,3 +185,9 @@ class SupabaseStore:
     def has_finished_session(self, user_id: str, kind: str, ref_id: str) -> bool:
         return self._one("activity_sessions", select="id", user_id=f"eq.{user_id}", kind=f"eq.{kind}",
                          ref_id=f"eq.{ref_id}", status="eq.finished") is not None
+
+    def find_session(self, user_id: str, kind: str, ref_id: str) -> dict | None:
+        return self._one("activity_sessions", user_id=f"eq.{user_id}", kind=f"eq.{kind}", ref_id=f"eq.{ref_id}")
+
+    def list_sessions(self, kind: str) -> list[dict]:
+        return self._select("activity_sessions", select="user_id,status,result,finished_at", kind=f"eq.{kind}")

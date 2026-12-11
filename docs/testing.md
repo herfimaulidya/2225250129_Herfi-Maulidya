@@ -135,9 +135,18 @@ komputer penguji penuh, jadi langkah halaman guru versi baru belum terbukti otom
 | APK di HP Android fisik | berhasil dipasang |
 | Tutor AI dengan `nvidia/nemotron-3.5-super-vl:free` (dari laptop, lewat kode tutor) | 12 dari 12 permintaan berhasil, 1–2,5 detik |
 
+### Uji pretest, 11 Desember 2026
+
+| Pemeriksaan | Hasil |
+|---|---|
+| `pytest` backend | 134 lulus |
+| `vitest` frontend | 20 lulus |
+| Robot E2E terhadap Supabase tiruan | seluruh alur lulus, termasuk pretest 10/10 dan 7/10, lanjut setelah muat ulang, dan nilai di halaman guru |
+| `0003_pretest.sql` di PostgreSQL (PGlite) | berhasil, aman dijalankan dua kali, pretest kedua ditolak |
+
 **Belum diuji:**
 
-- Isi permainan di dalam APK setelah login.
+- Pretest di Supabase asli dan di APK pada HP fisik.
 
 Gunakan daftar uji manual di bawah setelah Supabase dikonfigurasi.
 

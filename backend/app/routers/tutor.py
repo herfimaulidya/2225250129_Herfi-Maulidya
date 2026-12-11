@@ -7,7 +7,8 @@ from pydantic import BaseModel, Field
 
 from .. import tutor as tutor_ai
 from ..config import get_settings
-from ..deps import get_current_user, tutor_limiter
+from ..deps import get_current_user, get_engine, tutor_limiter
+from ..engine import Engine, EngineError
 
 router = APIRouter(prefix="/api/tutor", tags=["tutor"])
 
@@ -40,7 +41,12 @@ def status(_: dict = Depends(get_current_user)):
 
 
 @router.post("/chat")
-def chat(body: ChatBody, user: dict = Depends(get_current_user), transport=Depends(get_tutor_transport)):
+def chat(body: ChatBody, user: dict = Depends(get_current_user), transport=Depends(get_tutor_transport),
+         engine: Engine = Depends(get_engine)):
+    try:
+        engine.require_pretest(user["id"])  # tutor tidak boleh membantu mengerjakan pretest
+    except EngineError as exc:
+        raise HTTPException(exc.status, exc.message) from exc
     history = [m.model_dump() for m in body.messages][-12:]
     if history[-1]["role"] != "user":
         raise HTTPException(422, "Pesan terakhir harus berasal dari siswa.")

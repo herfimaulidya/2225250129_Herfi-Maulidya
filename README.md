@@ -10,7 +10,7 @@ putri-putri pemandu, menyelesaikan misi, mengumpulkan Royal Points, dan meraih P
 > Lumina, Marina) adalah **karya orisinal** — bukan aset atau karakter resmi Disney.
 
 **Coba sekarang:** [versi web](https://royal-adventure-one.vercel.app) ·
-[unduh APK Android](https://github.com/herfimaulidya/2225250129_Herfi-Maulidya/releases/download/apk-v1.0/royal-adventure.apk)
+[unduh APK Android](https://github.com/herfimaulidya/2225250129_Herfi-Maulidya/releases/download/apk-v1.1/royal-adventure.apk)
 (Android 5.1 ke atas; butuh internet dan kode siswa)
 
 ---
@@ -48,9 +48,10 @@ putri-putri pemandu, menyelesaikan misi, mengumpulkan Royal Points, dan meraih P
 | **Magical Playground** | 5 permainan dengan mekanisme berbeda: pilih-semua, isi kalung rumpang, pilih permata beruntun (3 tingkat), mantra rumus bertahap, petualangan 5 gerbang |
 | **The Royal Final Quest** | Soal dari seluruh materi (jumlah dapat dikonfigurasi), timer opsional, navigasi nomor, periksa ulang, skor otomatis, pembahasan, riwayat |
 | **Gamifikasi** | Royal Points (XP), 6 Royal Level, 7 Princess Badges, Royal Stars, notifikasi lencana; XP anti-ganda |
+| **Pretest** | 10 soal pilihan ganda, 15 menit, wajib dan hanya sekali sebelum belajar; nilainya hanya terlihat di halaman guru |
 | **Tutor AI** | Chat dengan putri pemandu: membimbing bertahap tanpa langsung memberi jawaban, hanya membahas pola bilangan persegi |
 | **Profil & riwayat** | My Royal Profile + tabel riwayat aktivitas dengan filter |
-| **Halaman guru** (`#/admin`) | Tambah/hapus kode siswa, dilindungi `ADMIN_API_KEY` |
+| **Halaman guru** (`#/admin`) | Tambah/hapus kode siswa dan lihat nilai pretest, dilindungi `ADMIN_API_KEY` |
 
 ## Teknologi
 
@@ -171,6 +172,7 @@ npm install
 1. `supabase/migrations/0001_schema.sql`
 2. `supabase/migrations/0002_rls.sql`
 3. `supabase/seed.sql`
+4. `supabase/migrations/0003_pretest.sql` (mengaktifkan pretest wajib)
 
 **Cara B — Supabase CLI:**
 ```bash

@@ -20,7 +20,7 @@ def _run(fn, *args):
 
 
 class StartBody(BaseModel):
-    kind: Literal["lesson", "training", "game", "final"]
+    kind: Literal["lesson", "training", "game", "final", "pretest"]
     ref_id: str = Field(..., max_length=60)
     difficulty: Literal["mudah", "sedang", "sulit"] | None = None
     timed: bool = True
@@ -34,6 +34,11 @@ class AnswerBody(BaseModel):
 
 class HintBody(BaseModel):
     index: int = Field(..., ge=0, le=100)
+
+
+@router.get("/pretest")
+def pretest_status(user: dict = Depends(get_current_user), engine: Engine = Depends(get_engine)):
+    return _run(engine.pretest_status, user["id"])
 
 
 @router.post("/sessions")

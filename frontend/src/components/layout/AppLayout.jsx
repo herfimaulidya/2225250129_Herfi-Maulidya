@@ -1,9 +1,11 @@
-import { useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Crown, FlaskConical, Gamepad2, Home, LogOut, Map, Swords, Trophy, User } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import Logo from '../art/Logo';
 import TutorChat from '../companion/TutorChat';
+import Spinner, { ErrorNote } from '../ui/Spinner';
+import { api } from '../../lib/api';
 
 const NAV = [
   { to: '/app', label: 'Dashboard', icon: Home, end: true },
@@ -21,7 +23,24 @@ const MOBILE = ['/app', '/app/map', '/app/training', '/app/games', '/app/profile
 export default function AppLayout() {
   const { profile, logout } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [busy, setBusy] = useState(false);
+  const [pretest, setPretest] = useState(null);
+  const [pretestError, setPretestError] = useState('');
+
+  const refreshPretest = useCallback(async () => {
+    setPretestError('');
+    try {
+      setPretest(await api.pretest());
+    } catch (e) {
+      setPretestError(e.message);
+    }
+  }, []);
+  useEffect(() => { refreshPretest(); }, [refreshPretest]);
+
+  // Sebelum pretest selesai, menu dan Tutor AI disembunyikan dan semua halaman dialihkan ke pretest.
+  const pending = !pretest || (pretest.required && pretest.status !== 'done');
+  const onPretest = pathname === '/app/pretest';
 
   const doLogout = async () => {
     setBusy(true);
@@ -40,14 +59,14 @@ export default function AppLayout() {
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5">
           <Link to="/app" aria-label="Dashboard"><Logo /></Link>
           <nav className="ml-2 hidden flex-1 items-center gap-0.5 lg:flex" aria-label="Navigasi utama">
-            {NAV.map(({ to, label, icon: Icon, end }) => (
+            {!pending && NAV.map(({ to, label, icon: Icon, end }) => (
               <NavLink key={to} to={to} end={end} className={linkCls}><Icon size={16} />{label}</NavLink>
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            <NavLink to="/app/profile" className={linkCls} title="My Royal Profile">
+            {!pending && <NavLink to="/app/profile" className={linkCls} title="My Royal Profile">
               <User size={16} /><span className="hidden max-w-[10rem] truncate sm:inline lg:hidden 2xl:inline">{profile?.full_name}</span>
-            </NavLink>
+            </NavLink>}
             <button onClick={doLogout} disabled={busy} className="btn-soft !min-h-[40px] !px-3" aria-label="Keluar">
               <LogOut size={16} /><span className="hidden sm:inline lg:hidden 2xl:inline">{busy ? 'Keluar...' : 'Keluar'}</span>
             </button>
@@ -56,12 +75,14 @@ export default function AppLayout() {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 py-6">
-        <Outlet />
+        {!pretest ? (pretestError ? <ErrorNote onRetry={refreshPretest}>{pretestError}</ErrorNote> : <Spinner />)
+          : pending && !onPretest ? <Navigate to="/app/pretest" replace />
+          : <Outlet context={{ pretest, refreshPretest }} />}
       </main>
 
-      <TutorChat />
+      {!pending && <TutorChat />}
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-royal-lavender bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Navigasi ponsel">
+      {!pending && <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-royal-lavender bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Navigasi ponsel">
         <div className="mx-auto grid max-w-md grid-cols-5">
           {mobileItems.map(({ to, label, icon: Icon, end }) => (
             <NavLink key={to} to={to} end={end}
@@ -75,7 +96,7 @@ export default function AppLayout() {
             </NavLink>
           ))}
         </div>
-      </nav>
+      </nav>}
     </div>
   );
 }

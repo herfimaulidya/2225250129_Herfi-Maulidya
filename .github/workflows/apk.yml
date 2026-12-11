@@ -18,7 +18,7 @@ env:
   VITE_API_URL: https://royal-adventure-one.vercel.app
   VITE_SUPABASE_URL: https://yjtvnppvpiqpnivslxfj.supabase.co
   VITE_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlqdHZucHB2cGlxcG5pdnNseGZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ2MzQ1MTIsImV4cCI6MjExMDIxMDUxMn0.1xj2Na06B-YAAe8E0SGvgs3ihkNOniArqcrdwJqjjhY
-  RELEASE_TAG: apk-v1.0
+  RELEASE_TAG: apk-v1.1
 
 jobs:
   apk:

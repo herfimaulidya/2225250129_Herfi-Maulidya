@@ -18,8 +18,15 @@ class StudentBody(BaseModel):
 
 @router.get("/students")
 def list_students(store: Store = Depends(get_store)):
-    return [{k: p.get(k) for k in ("id", "student_code", "full_name", "class_name", "created_at")}
-            for p in store.list_profiles()]
+    pretests = {s["user_id"]: _pretest_view(s) for s in store.list_sessions("pretest")}
+    return [{**{k: p.get(k) for k in ("id", "student_code", "full_name", "class_name", "created_at")},
+             "pretest": pretests.get(p["id"])} for p in store.list_profiles()]
+
+
+def _pretest_view(s: dict) -> dict:
+    r = s.get("result") or {}
+    return {"status": s["status"], "score": r.get("percent"), "correct_count": r.get("correct_count"),
+            "total_count": r.get("total_count"), "finished_at": s.get("finished_at")}
 
 
 def create_student(store: Store, gateway: AuthGateway, body: StudentBody) -> dict:
